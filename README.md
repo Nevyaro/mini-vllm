@@ -145,9 +145,3 @@ Streaming API: three users join at different times, and the short request finish
 ![Other features](images/Other%20features.png)
 
 Full tables and notes: [RESULTS.md](RESULTS.md). Full notebook with outputs: [mini-vllm-project-01.ipynb](mini-vllm-project-01.ipynb) · Run it on Kaggle: [mini-vllm-project-01](https://www.kaggle.com/code/nevyaro/mini-vllm-project-01)
-
-## Limitations
-
-- Small test (32 requests, one model, one GPU). Greedy decoding only. Speculative decoding is not in the server.
-- Time per token is worse than plain Hugging Face; the Triton kernel reduces the gap but does not close it.
-- vLLM is faster than my engine on the same test (see the comparison above). I have not profiled why.
