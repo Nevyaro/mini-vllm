@@ -73,3 +73,19 @@ Run this in a **separate fresh** Kaggle T4 notebook, because installing vLLM rep
 For my engine, run `bench_client.py --url http://127.0.0.1:8000 --model mini-vllm --name mine` in the notebook with the step 9 server.
 Both use the same requests, but `bench_client.py` counts streamed text pieces as tokens, and my server stops at the end-of-answer marker,
 so compare the two as a rough guide, not an exact result.
+
+## Demo
+
+Streaming API: three users join at different times, and the short request finishes first.
+
+![Step 9 streaming server output](images/step9-streaming.png)
+
+## Results (T4, 32 requests)
+
+![Main benchmark: my engine vs plain Hugging Face](images/results-table.png)
+
+![Triton kernel and other features](images/Triton_page%20.png)
+
+![Other features](images/Other%20features.png)
+
+Full tables and notes: [RESULTS.md](RESULTS.md). Full notebook with outputs: [mini-vllm-project-01.ipynb](mini-vllm-project-01.ipynb) · Run it on Kaggle: [mini-vllm-project-01](https://www.kaggle.com/code/nevyaro/mini-vllm-project-01)
