@@ -35,7 +35,7 @@ p99 5.13 s -> 0.70 s, throughput +14%. Time per token is worse (58 ms vs 39 ms).
 import requests
 r = requests.post("http://127.0.0.1:8000/v1/chat/completions", json={
     "model": "mini-vllm",
-    "messages": [{"role": "user", "content": "how to become better then yestaday's self"}],
+    "messages": [{"role": "user", "content": "how to become better then yestaday's self "}],
     "max_tokens": 50})
 print(r.json()["choices"][0]["message"]["content"])
 ```
