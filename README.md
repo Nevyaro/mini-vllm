@@ -79,9 +79,7 @@ Qwen2.5-1.5B-Instruct, float16, Kaggle T4, 8 users at most. Median of 3 runs aft
 | Time to first token, p99 | 0.30 s | 0.07 s | 4x lower |
 | Time per token, p50 | 59 ms | 16 ms | 3.7x lower |
 
-vLLM is faster on every number, most of all in time per token. I did not profile my engine, so I cannot say exactly why.
-Likely causes (not measured) are many small unfused operations and Python overhead in my decode loop, against vLLM's tuned kernels.
-Profiling and closing this gap is the next step.
+
 
 ### How to reproduce
 
