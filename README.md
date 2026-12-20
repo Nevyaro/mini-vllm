@@ -1,11 +1,12 @@
 # mini-vLLM
 
-A mini-vLLM inference engine I built step by step to understand how systems like vLLM serve many users on one GPU.
+A small LLM inference engine I built step by step to understand how systems like vLLM serve many users on one GPU.
 It runs Qwen2.5-1.5B-Instruct on a free Kaggle T4 and speaks the OpenAI chat API.
 
 **Results (T4, 32 requests, vs plain Hugging Face static batching):** median time to first token 2.65 s -> 0.08 s,
 p99 5.13 s -> 0.70 s, throughput +14%. Time per token is worse (58 ms vs 39 ms). Full tables: [RESULTS.md](RESULTS.md).
-Compared with real vLLM on the same requests, vLLM is faster on every number (see [Comparison vs. real vLLM](#comparison-vs-real-vllm)).
+A second version with a leaner decode step (`v2_lean_decode.py`) cuts time per token over HTTP from 59 ms to 28 ms.
+Real vLLM is still faster on every number (see [Comparison vs. real vLLM](#comparison-vs-real-vllm)).
 
 ## What is in it
 
@@ -24,6 +25,7 @@ Compared with real vLLM on the same requests, vLLM is faster on every number (se
 | 11 | `step11.py` | My own Triton paged-attention kernel for decoding |
 | - | `bench_client.py` | Sends the same 32 requests to any OpenAI-compatible server |
 | - | `experiments/step11_v2.py` | A second kernel design that was correct but not faster |
+| v2 | `v2_lean_decode.py` | Lean decode step: Triton attention, fused matrix multiplies, rotary values computed once per step, far fewer GPU launches |
 
 ## How to run
 
@@ -69,17 +71,33 @@ and mine is a learning project.
 
 ### Measured comparison
 
-The same 32 requests (seed 0, arriving over 20 s) were sent over HTTP with `bench_client.py` to both servers.
+The same 32 requests (seed 0, arriving over 20 s) were sent over HTTP with `bench_client.py` to each server.
 Qwen2.5-1.5B-Instruct, float16, Kaggle T4, 8 users at most. Median of 3 runs after one warm-up run.
 
-| | mini-vLLM | vLLM | vLLM vs mine |
+| | mini-vLLM v1 | mini-vLLM v2 (lean decode) | vLLM |
 |---|---|---|---|
-| Throughput (tokens/sec) | 82.4 | 109.7 | 1.3x higher |
-| Time to first token, p50 | 0.10 s | 0.05 s | 2x lower |
-| Time to first token, p99 | 0.30 s | 0.07 s | 4x lower |
-| Time per token, p50 | 59 ms | 16 ms | 3.7x lower |
+| Throughput (tokens/sec) | 82.4 | 94.2 | 109.7 |
+| Time to first token, p50 | 0.10 s | 0.09 s | 0.05 s |
+| Time to first token, p99 | 0.30 s | 0.19 s | 0.07 s |
+| Time per token, p50 | 59 ms | 28 ms | 16 ms |
 
+**What v2 changed.** Profiling one decode step of v1 showed about 2,100 GPU kernel launches per step, and the step was limited by
+launch overhead on the CPU, not by GPU work. v2 uses my Triton attention kernel directly, does one matrix multiply for q, k and v
+(and one for gate and up), computes the rotary values once per step instead of 56 times, and uses a fused RMSNorm.
+Launches per step dropped from 2,093 to 434. In-process, in one session, one decode step for 8 users went from 74.8 ms to 26.4 ms.
 
+vLLM is still faster on every number. The remaining gap in time per token (28 ms vs 16 ms) comes from overhead I have not removed yet
+(many small operations and Python in the decode loop); CUDA graphs are the next thing I would try.
+
+Caveats:
+
+- The three servers ran in **different Kaggle sessions**, so small differences are noise.
+- vLLM was run with `--ignore-eos`, so every answer was full length (2243 tokens in total). My server stops at the
+  end-of-answer marker (1936 tokens for v1, 1959 for v2; float16 rounding in the new path changes a few greedy outputs),
+  so tokens/sec is only roughly comparable.
+- `bench_client.py` counts streamed text pieces as tokens, and requests arrive over a 20 s window, which caps throughput for every server.
+- v2's answers match one-at-a-time decoding in float32 (4/4, also with a tiny KV pool that forces pauses). In float16 small differences can appear.
+- Small test: 32 requests, one model, one GPU, greedy decoding.
 
 ### How to reproduce
 
@@ -122,11 +140,22 @@ else:
 
 `--max-num-seqs 8` matches my engine's limit of 8 users, and `--dtype half` is needed because the T4 has no bfloat16.
 
-**My engine:** in the main notebook, run steps 1-9 so the step 9 server is running, then:
+**My engine (v1):** in the main notebook, run steps 1-9 so the step 9 server is running, then:
 
 ```
 !python bench_client.py --url http://127.0.0.1:8000 --model mini-vllm --name mine
 ```
+
+**My engine (v2):** run steps 1-8, then run the notebook's **v2 step 2: Lean decode step** cell (it starts with
+`RUN_CHECKS = False`). Then run:
+
+```python
+decode_paged = decode_lean
+build_fused()
+```
+
+Run the step 9 cell (it uses the lean decode step) and then `bench_client.py` as above with `--name lean`.
+If a fresh session runs out of GPU memory, free the leftover variables from earlier cells first.
 
 ## Demo
 
@@ -143,3 +172,9 @@ Streaming API: three users join at different times, and the short request finish
 ![Other features](images/Other%20features.png)
 
 Full tables and notes: [RESULTS.md](RESULTS.md). Full notebook with outputs: [mini-vllm-project-01.ipynb](mini-vllm-project-01.ipynb) · Run it on Kaggle: [mini-vllm-project-01](https://www.kaggle.com/code/nevyaro/mini-vllm-project-01)
+
+## Limitations
+
+- Small test (32 requests, one model, one GPU). Greedy decoding only. Speculative decoding is not in the server.
+- Time per token is worse than plain Hugging Face; the Triton kernel reduces the gap but does not close it.
+- vLLM is faster than my engine on the same test (time per token 28 ms for v2 vs 16 ms). v2 still has many small operations and Python in the decode loop.
