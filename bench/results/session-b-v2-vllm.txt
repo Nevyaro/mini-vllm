@@ -1,0 +1,19 @@
+# Session B, 2026-12-23, Kaggle T4, Intel Xeon @ 2.00GHz. v2, kernel restart, then vLLM.
+v2#1  C=8   tok/s= 194.6  TTFT p50=0.11s p99=0.74s  TPOT p50=37ms  tokens=4501/4501 req  preempt=0
+v2#2  C=8   tok/s= 198.5  TTFT p50=0.11s p99=0.70s  TPOT p50=37ms  tokens=4501/4501 req  preempt=0
+v2#3  C=8   tok/s= 213.5  TTFT p50=0.10s p99=0.68s  TPOT p50=34ms  tokens=4501/4501 req  preempt=0
+v2#1  C=16  tok/s= 215.3  TTFT p50=2.38s p99=4.11s  TPOT p50=34ms  tokens=4501/4501 req  preempt=0
+v2#2  C=16  tok/s= 215.7  TTFT p50=2.32s p99=3.90s  TPOT p50=34ms  tokens=4501/4501 req  preempt=0
+v2#3  C=16  tok/s= 215.2  TTFT p50=2.38s p99=3.91s  TPOT p50=34ms  tokens=4501/4501 req  preempt=0
+v2#1  C=32  tok/s= 215.7  TTFT p50=6.60s p99=8.43s  TPOT p50=34ms  tokens=4501/4501 req  preempt=0
+v2#2  C=32  tok/s= 214.6  TTFT p50=6.56s p99=8.55s  TPOT p50=34ms  tokens=4501/4501 req  preempt=0
+v2#3  C=32  tok/s= 214.9  TTFT p50=6.51s p99=8.58s  TPOT p50=33ms  tokens=4501/4501 req  preempt=0
+vllm#1  C=8   tok/s= 425.4  TTFT p50=0.06s p99=0.10s  TPOT p50=16ms  tokens=4501/4501 req  preempt=0
+vllm#2  C=8   tok/s= 422.0  TTFT p50=0.06s p99=0.09s  TPOT p50=17ms  tokens=4501/4501 req  preempt=0
+vllm#3  C=8   tok/s= 417.2  TTFT p50=0.06s p99=0.09s  TPOT p50=17ms  tokens=4501/4501 req  preempt=0
+vllm#1  C=16  tok/s= 415.9  TTFT p50=1.20s p99=2.00s  TPOT p50=17ms  tokens=4501/4501 req  preempt=0
+vllm#2  C=16  tok/s= 410.3  TTFT p50=1.25s p99=2.08s  TPOT p50=17ms  tokens=4501/4501 req  preempt=0
+vllm#3  C=16  tok/s= 408.2  TTFT p50=1.21s p99=2.07s  TPOT p50=17ms  tokens=4501/4501 req  preempt=0
+vllm#1  C=32  tok/s= 391.4  TTFT p50=3.43s p99=4.28s  TPOT p50=18ms  tokens=4501/4501 req  preempt=0
+vllm#2  C=32  tok/s= 377.3  TTFT p50=3.61s p99=4.47s  TPOT p50=18ms  tokens=4501/4501 req  preempt=0
+vllm#3  C=32  tok/s= 390.8  TTFT p50=3.50s p99=4.35s  TPOT p50=18ms  tokens=4501/4501 req  preempt=0

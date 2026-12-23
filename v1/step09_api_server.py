@@ -34,6 +34,15 @@ _eos = model.generation_config.eos_token_id
 EOS_IDS.update(_eos if isinstance(_eos, list) else [_eos])
 
 
+def _done(self):
+    """Like Step 4's done(), but a request can ask to ignore the end-of-answer marker (benchmarks)."""
+    return len(self.output) >= self.max_new or (
+        len(self.output) > 0 and not getattr(self, "ignore_eos", False) and self.output[-1] in EOS_IDS)
+
+
+Request.done = _done
+
+
 class Engine:
     """Your scheduler running forever in its own thread. The web server hands it requests."""
 
@@ -43,9 +52,33 @@ class Engine:
         self.stopping, self.dead = False, None
         self.waiting_n = self.running_n = 0
         self.requests_done = self.tokens_out = 0
+        self.reset_peaks()
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
 
+    def reset_peaks(self):
+        """Forget the peaks, so a benchmark can measure one run at a time."""
+        self.peak_running = self.peak_active_blocks = self.peak_used_blocks = self.peak_slots_filled = 0
+        self.pool.preemptions = 0
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats()
+
+    def _track(self, running, reading):
+        """Called once per step: remember the highest memory use so far."""
+        pool = self.pool
+        idle_cached = sum(1 for c in pool.refs.values() if c == 0)  # remembered, but nobody uses them now
+        used = pool.total - len(pool.free)
+        active = used - idle_cached
+        self.peak_used_blocks = max(self.peak_used_blocks, used)
+        self.peak_running = max(self.peak_running, len(running))
+        if active > self.peak_active_blocks:
+            self.peak_active_blocks = active
+            users = running + ([reading] if reading is not None else [])
+            filled = {}  # block number -> tokens in it (a block shared by several users counts once)
+            for r in users:
+                for i, b in enumerate(r.blocks):
+                    filled[b] = max(filled.get(b, 0), min(BLOCK, max(0, r.n - i * BLOCK)))
+            self.peak_slots_filled = sum(filled.values())  # tokens really stored at that moment
     def submit(self, r):
         if self.dead:
             raise RuntimeError(self.dead)
@@ -60,13 +93,13 @@ class Engine:
         new = r.output[r.sent:]
         r.sent = len(r.output)
         finished = r.done()
-        if finished and new and new[-1] in EOS_IDS:
+        if finished and new and new[-1] in EOS_IDS and not r.ignore_eos:
             new = new[:-1]  # the end-of-answer marker is not shown to the user
         if new:
             r.push(("tokens", new))
             self.tokens_out += len(new)
         if finished:
-            r.push(("done", "stop" if r.output[-1] in EOS_IDS else "length"))
+            r.push(("done", "stop" if r.output[-1] in EOS_IDS and not r.ignore_eos else "length"))
             self.requests_done += 1
 
     def _finish(self, running):
@@ -152,6 +185,7 @@ class Engine:
                             break
                         r.blocks.append(pool.free.pop())
                     i += 1
+                self._track(running, reading)  # memory is at its fullest here, before users finish
                 # 6. one new token for everyone, sent out at once
                 if running:
                     decode_paged(pool, running)
@@ -181,6 +215,8 @@ class ChatBody(BaseModel):
     max_tokens: int = 128
     stream: bool = False
     temperature: Optional[float] = None  # accepted but ignored: your engine is always greedy
+    ignore_eos: bool = False             # keep going after the end-of-answer marker (same flag as vLLM)
+    stream_options: Optional[dict] = None  # {"include_usage": true} adds a final chunk with exact token counts
 
 
 app = FastAPI()
@@ -203,12 +239,28 @@ def metrics():
         f"tokens_generated_total {e.tokens_out}",
         f"preemptions_total {e.pool.preemptions}",
         f"prefix_tokens_reused_total {e.pool.reused}",
+        f"block_tokens {BLOCK}",
+        f"kv_pool_bytes {e.pool.k.numel() * e.pool.k.element_size() * 2}",
+        f"peak_running_requests {e.peak_running}",
+        f"peak_kv_blocks_active {e.peak_active_blocks}",
+        f"peak_kv_blocks_used_incl_cached {e.peak_used_blocks}",
+        f"kv_token_slots_filled_at_peak {e.peak_slots_filled}",
     ]
+    if torch.cuda.is_available():
+        lines += [f"gpu_peak_allocated_bytes {torch.cuda.max_memory_allocated()}",
+                  f"gpu_peak_reserved_bytes {torch.cuda.max_memory_reserved()}"]
     return "\n".join(lines) + "\n"
 
 
-def make_request(ids, max_new, push):
+@app.post("/metrics/reset")
+def metrics_reset():
+    ENGINE.reset_peaks()
+    return {"status": "peaks reset"}
+
+
+def make_request(ids, max_new, push, ignore_eos=False):
     r = Request("x", max_new, 0.0)
+    r.ignore_eos = ignore_eos
     r.ids = ids
     r.push, r.cancelled, r.sent = push, False, 0
     r.output, r.blocks, r.n = [], [], 0
@@ -252,7 +304,8 @@ async def chat(body: ChatBody):
 
     loop = asyncio.get_running_loop()
     q = asyncio.Queue()
-    r = make_request(ids, body.max_tokens, lambda item: loop.call_soon_threadsafe(q.put_nowait, item))
+    r = make_request(ids, body.max_tokens, lambda item: loop.call_soon_threadsafe(q.put_nowait, item),
+                     body.ignore_eos)
     ENGINE.submit(r)
     cid, created = "chatcmpl-" + uuid.uuid4().hex[:12], int(time.time())
 
@@ -265,8 +318,14 @@ async def chat(body: ChatBody):
         async def sse():
             try:
                 yield chunk({"role": "assistant"})
-                async for kind, value, _ in events(q):
+                async for kind, value, n in events(q):
                     yield chunk({"content": value}) if kind == "delta" else chunk({}, value)
+                    if kind == "done" and (body.stream_options or {}).get("include_usage"):
+                        yield "data: " + json.dumps({
+                            "id": cid, "object": "chat.completion.chunk", "created": created,
+                            "model": body.model, "choices": [],
+                            "usage": {"prompt_tokens": ids.shape[1], "completion_tokens": n,
+                                      "total_tokens": ids.shape[1] + n}}) + "\n\n"
                 yield "data: [DONE]\n\n"
             except RuntimeError as err:
                 yield "data: " + json.dumps({"error": str(err)}) + "\n\n"

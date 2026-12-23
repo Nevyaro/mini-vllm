@@ -1,0 +1,19 @@
+# Session A, 2026-12-21, Kaggle T4. v2 ran first, then v1 (old decode path) in the same session.
+v2#1  C=8   tok/s= 199.5  TTFT p50=0.11s p99=0.77s  TPOT p50=36ms  tokens=4501/4501 req  preempt=0
+v2#2  C=8   tok/s= 218.6  TTFT p50=0.10s p99=0.67s  TPOT p50=33ms  tokens=4501/4501 req  preempt=0
+v2#3  C=8   tok/s= 210.9  TTFT p50=0.10s p99=0.67s  TPOT p50=34ms  tokens=4501/4501 req  preempt=0
+v2#1  C=16  tok/s= 201.6  TTFT p50=2.52s p99=4.22s  TPOT p50=36ms  tokens=4501/4501 req  preempt=0
+v2#2  C=16  tok/s= 206.8  TTFT p50=2.50s p99=4.54s  TPOT p50=35ms  tokens=4501/4501 req  preempt=0
+v2#3  C=16  tok/s= 220.5  TTFT p50=2.28s p99=3.79s  TPOT p50=33ms  tokens=4501/4501 req  preempt=0
+v2#1  C=32  tok/s= 221.2  TTFT p50=6.39s p99=8.32s  TPOT p50=33ms  tokens=4501/4501 req  preempt=0
+v2#2  C=32  tok/s= 218.1  TTFT p50=6.44s p99=8.54s  TPOT p50=33ms  tokens=4501/4501 req  preempt=0
+v2#3  C=32  tok/s= 220.5  TTFT p50=6.32s p99=8.29s  TPOT p50=32ms  tokens=4501/4501 req  preempt=0
+v1#1  C=8   tok/s=  89.6  TTFT p50=0.15s p99=0.98s  TPOT p50=80ms  tokens=4501/4501 req  preempt=0
+v1#2  C=8   tok/s=  90.2  TTFT p50=0.15s p99=1.00s  TPOT p50=82ms  tokens=4501/4501 req  preempt=0
+v1#3  C=8   tok/s=  94.8  TTFT p50=0.14s p99=0.97s  TPOT p50=76ms  tokens=4501/4501 req  preempt=0
+v1#1  C=16  tok/s=  96.3  TTFT p50=5.06s p99=8.51s  TPOT p50=75ms  tokens=4501/4501 req  preempt=0
+v1#2  C=16  tok/s=  95.5  TTFT p50=5.35s p99=8.25s  TPOT p50=77ms  tokens=4501/4501 req  preempt=0
+v1#3  C=16  tok/s=  92.9  TTFT p50=5.37s p99=8.80s  TPOT p50=78ms  tokens=4501/4501 req  preempt=0
+v1#1  C=32  tok/s=  92.4  TTFT p50=15.04s p99=20.42s  TPOT p50=80ms  tokens=4501/4501 req  preempt=0
+v1#2  C=32  tok/s=  96.6  TTFT p50=14.17s p99=18.28s  TPOT p50=76ms  tokens=4501/4501 req  preempt=0
+v1#3  C=32  tok/s=  95.7  TTFT p50=13.94s p99=18.87s  TPOT p50=76ms  tokens=4501/4501 req  preempt=0

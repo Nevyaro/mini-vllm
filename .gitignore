@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.env
+*.key
+*.token
+.DS_Store
+Thumbs.db
