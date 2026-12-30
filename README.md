@@ -3,6 +3,21 @@
 A small LLM inference engine, built step by step, to understand how systems like [vLLM](https://github.com/vllm-project/vllm) serve many users on one GPU.
 It runs **Qwen2.5-1.5B-Instruct** on a free Kaggle T4 and speaks the OpenAI chat API (with streaming).
 
+> **How this was built.** Most of the code was written with an AI assistant (Claude). I chose the project, directed the work,
+> ran it on a Kaggle T4 and measured the numbers in this repo.
+
+## Quick start
+
+```bash
+pip install -e ".[gpu]"
+export MINI_VLLM_API_KEY=choose-a-key   # optional on 127.0.0.1, required for a public address
+python -m mini_vllm --model Qwen/Qwen2.5-1.5B-Instruct --port 8000
+```
+
+`mini_vllm/` is an importable package with temperature and top-p sampling, API key, request limits, timeouts,
+swap or recompute preemption, and tests that run on CPU (`pip install -e ".[test]" && pytest`).
+The numbers below were measured with the earlier notebook engine (`v1/`, `v2/`), **not yet with the package**.
+
 ## Headline results
 
 Test: 32 requests with random arrival times over 20 seconds, 16 to 128 new tokens each, at most 8 users at once. Median of 3 runs.
@@ -67,6 +82,8 @@ mini-vllm/
 │   ├── FAILURES.md           what did not work, what broke, known weaknesses
 │   └── HOW_TO_RUN.md         step-by-step guide for Kaggle
 ├── roadmap/                  upcoming work, one file per item
+├── mini_vllm/                the engine as a package: model, cache, kernels, scheduler, server
+├── tests/                    CPU tests, run by GitHub Actions
 ├── v1/                       steps 1 to 11: the engine
 ├── v2/                       profiling and the lean decode step
 ├── experiments/              ideas that were tried and not kept
@@ -75,9 +92,8 @@ mini-vllm/
 └── images/                   screenshots used in the docs
 ```
 
-The `.py` files are **notebook cells**: each one expects the earlier ones to have run in the same notebook, because they share variables.
-Run them in order, as described in [docs/HOW_TO_RUN.md](docs/HOW_TO_RUN.md). The notebook in `notebooks/` already has them in the right order.
-You can also [run it on Kaggle](https://www.kaggle.com/code/nevyaro/mini-vllm-project-01).
+`mini_vllm/` is the current engine. `v1/` and `v2/` are the step-by-step history as notebook cells that share variables;
+[docs/HOW_TO_RUN.md](docs/HOW_TO_RUN.md) explains how to run those, and [docs/GPU_RUN.md](docs/GPU_RUN.md) how to run the package.
 
 ## Demo
 
@@ -87,9 +103,11 @@ Streaming API: three users join at different times, and the short request finish
 
 ## Limitations
 
-- Small test: 32 requests, one model (Qwen2.5-1.5B-Instruct), one GPU (T4), float16.
-- Greedy decoding only: no temperature or top-p.
-- Speculative decoding works only for a single request and is not in the server.
+- Qwen2 models only, one model and one GPU per server.
+- Measured so far: one model, one T4, float16, short prompts (32 to 64 requests).
+- Swapped cache is copied to CPU memory with no size limit.
+- Rate limiting is per process and kept in memory. No TLS: put a proxy in front for public use.
+- Speculative decoding exists only as a single-request notebook step.
 
 The full list, including things that broke while building it, is in [docs/FAILURES.md](docs/FAILURES.md). Planned improvements are in [roadmap/](roadmap/README.md).
 

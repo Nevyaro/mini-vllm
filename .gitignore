@@ -6,3 +6,7 @@ __pycache__/
 *.token
 .DS_Store
 Thumbs.db
+*.log
+*.egg-info/
+.pytest_cache/
+bench/results/*.json

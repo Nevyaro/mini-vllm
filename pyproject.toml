@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mini-vllm"
+version = "0.3.0"
+description = "A small LLM inference engine: paged KV cache, continuous batching, OpenAI-compatible API"
+requires-python = ">=3.9"
+dependencies = ["torch", "transformers", "fastapi", "uvicorn", "pydantic>=2", "numpy", "requests"]
+
+[project.optional-dependencies]
+gpu = ["triton"]
+test = ["pytest", "httpx", "tokenizers", "triton; sys_platform == 'linux'"]
+
+[tool.setuptools]
+packages = ["mini_vllm"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

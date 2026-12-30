@@ -39,6 +39,17 @@ def make_workload(n=32, window=20.0):
     return sorted(work, key=lambda w: w[2])
 
 
+def make_prompts(kind, n):
+    """short: the original prompts. long: about 1,000 tokens. shared: a long common opening."""
+    work = make_workload(n, 0.0)
+    if kind == "long":
+        return [("Use simple words. " * 250 + p, m, a) for p, m, a in work]
+    if kind == "shared":
+        opening = "You are a patient teacher. " * 80
+        return [(opening + p, m, a) for p, m, a in work]
+    return work
+
+
 def stream_one(url, model, prompt, max_tokens, ignore_eos):
     """Send one streaming request. Returns (send_time, token_times, exact_tokens or None)."""
     body = {"model": model, "messages": [{"role": "user", "content": prompt}],
@@ -139,9 +150,9 @@ def run_arrival(url, model, ignore_eos, n=32, window=20.0):
     return [o for o in out if o and len(o[1]) > 1], start
 
 
-def run_saturation(url, model, ignore_eos, concurrency, n=64):
+def run_saturation(url, model, ignore_eos, concurrency, n=64, workload="short"):
     """n requests, all ready at t=0, at most `concurrency` in flight (closed loop)."""
-    work = make_workload(n, 0.0)
+    work = make_prompts(workload, n)
     todo = queue.Queue()
     for i, w in enumerate(work):
         todo.put((i, w))
@@ -197,7 +208,7 @@ def summarize(results, start, sampler, url, extra):
     return row
 
 
-def one_pass(url, model, ignore_eos, mode, concurrency, n=64):
+def one_pass(url, model, ignore_eos, mode, concurrency, n=None, workload="short"):
     try:
         requests.post(url + "/metrics/reset", timeout=2)  # mini-vLLM only; vLLM just answers 404
     except requests.RequestException:
@@ -208,8 +219,9 @@ def one_pass(url, model, ignore_eos, mode, concurrency, n=64):
         results, start = run_arrival(url, model, ignore_eos)
         extra = {"mode": "arrival", "concurrency": None}
     else:
-        results, start = run_saturation(url, model, ignore_eos, concurrency, n)
-        extra = {"mode": "saturation", "concurrency": concurrency}
+        n = n or max(64, concurrency)  # at least as many requests as are in flight
+        results, start = run_saturation(url, model, ignore_eos, concurrency, n, workload)
+        extra = {"mode": "saturation", "concurrency": concurrency, "workload": workload}
     sampler.finish()
     return summarize(results, start, sampler, url, extra)
 
@@ -234,16 +246,17 @@ if __name__ == "__main__":
     ap.add_argument("--concurrency", type=int, nargs="+", default=[8, 16, 32])
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--ignore-eos", action="store_true")
+    ap.add_argument("--workload", choices=["short", "long", "shared"], default="short")
     ap.add_argument("--json", default=None, help="save every run to this file")
     args = ap.parse_args()
 
     settings = [None] if args.mode == "arrival" else args.concurrency
     saved = []
-    one_pass(args.url, args.model, args.ignore_eos, args.mode, settings[0] or 8, n=16)  # warm-up, not reported
+    one_pass(args.url, args.model, args.ignore_eos, args.mode, settings[0] or 8, n=16, workload=args.workload)  # warm-up, not reported
     for c in settings:
         rows = []
         for i in range(args.runs):
-            row = one_pass(args.url, args.model, args.ignore_eos, args.mode, c)
+            row = one_pass(args.url, args.model, args.ignore_eos, args.mode, c, workload=args.workload)
             row["run"] = i + 1
             rows.append(row)
             show(f"{args.name}#{i + 1}", row)
