@@ -38,16 +38,17 @@ It is here on purpose: a project that reports only its wins is hard to trust.
 - **The old client counted text pieces, not tokens.** The new client uses exact counts from the server (see `docs/BENCHMARKING.md`).
 - **vLLM was measured on a T4.** That is an older GPU limited to float16, so the gap to vLLM may look different on newer hardware.
 
-## 4. Known weaknesses
+## 4. Known weaknesses (not fixed)
 
-These apply to the current package (`mini_vllm/`). The sections above are about the earlier notebook engine.
-
-- Not yet run on a GPU: its correctness and speed there are unmeasured (see `GPU_RUN.md`).
-- Qwen2 only, one model and one GPU.
-- Prefill still handles one new prompt at a time.
-- Swapped cache has no limit on CPU memory.
-- Float16 outputs can differ slightly from float32.
-- Still about half of vLLM's throughput in the last measurement of the notebook engine.
+- **Greedy decoding only.** No temperature, top-p or seeds. This blocks use as a rollout engine for reinforcement learning (roadmap item 03).
+- **Notebook-cell code.** The files share variables with each other and cannot be imported or unit-tested directly (roadmap items 04 and 07).
+- **No automated tests in the repo.** Checks print `MATCH` or `4/4 match` inside the notebook; there is no CI.
+- **Still slower than vLLM.** About half its saturated throughput (roughly 34 ms against 17 ms per token). The remaining cost is probably many small operations and Python in the decode loop (roadmap items 01 and 02).
+- **Float16 outputs can differ slightly** between v1 and v2 (1,936 against 1,959 tokens in the benchmark), because rounding differs.
+- **One small benchmark.** 32 requests, one model, one GPU, one workload shape. The prefix-caching test is a best case.
+- **Server is local only** (`127.0.0.1`), with no authentication and no request limits beyond a maximum of 1,024 new tokens.
+- **Pausing re-reads text.** A paused user re-reads its prompt and the words it already wrote when it resumes.
+- **Triton on a T4.** Triton does not officially list compute capability 7.5; the kernels ran correctly here, but this may not hold for every Triton version.
 
 ## 5. Process lessons
 
