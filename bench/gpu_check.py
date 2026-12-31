@@ -17,7 +17,7 @@ expected = []
 for p in prompts:
     ids = torch.tensor([p], device=device)
     out = model.generate(ids, attention_mask=torch.ones_like(ids), max_new_tokens=32, min_new_tokens=32,
-                         do_sample=False, repetition_penalty=1.0)
+                         do_sample=False)
     expected.append(out[0, len(p):].tolist())
 
 runner = ModelRunner(model)  # after generate(): this re-points the weights
